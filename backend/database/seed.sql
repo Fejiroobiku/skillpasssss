@@ -386,6 +386,12 @@ INSERT INTO audit_log (id, at, actor_id, actor_name, action, target, detail) VAL
 INSERT INTO settings (id, daily_limit, audit_rate_pct, probation_count, cluster_threshold, fast_minutes, sms_enabled, email_enabled)
 VALUES (1, 5, 10, 5, 4, 15, true, true);
 
+-- Assessment fee paid to the assessor for each credential that becomes valid (naira), and one demo sponsor.
+-- DEMO ONLY: the sponsor is a placeholder for the pilot, not a real organisation or agreement.
+UPDATE settings SET assessment_fee = 3000 WHERE id = 1;
+INSERT INTO sponsors (id, name, kind, trade_id, budget) VALUES
+  ('sp-demo-fund', 'Pilot Skills Fund (demo sponsor)', 'ngo', NULL, 300000);
+
 -- Phone numbers in standard form, and every demo account already verified so demos are not interrupted.
 UPDATE users SET phone_e164 = '+234' || substr(regexp_replace(phone, '\D', '', 'g'), 2) WHERE phone IS NOT NULL;
 UPDATE users SET phone_verified_at = created_at, email_verified_at = created_at;

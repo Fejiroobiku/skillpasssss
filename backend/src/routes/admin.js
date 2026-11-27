@@ -8,10 +8,13 @@ import { flowStatus, loadCredential, loadCredentialsFull, revokeCredential, tran
 import { uid } from '../lib/ids.js';
 import { addAuditSamples, markMisconduct } from '../lib/integrity.js';
 import { verifyChain } from '../lib/auditChain.js';
+import { retryFeePayouts } from '../lib/assessmentFees.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 
 const router = Router();
 router.use(authenticate, requireRole('admin'));
+// Credential decisions here can release or refund assessment fees; send those once the response is done.
+router.use((req, res, next) => { res.on('finish', () => { if (req.method !== 'GET') void retryFeePayouts().catch(() => {}); }); next(); });
 
 const iso = (d) => (d ? new Date(d).toISOString() : undefined);
 const reasonSchema = z.object({ reason: z.string().trim().min(5, 'Please give a reason (at least 5 characters).').max(500) });
@@ -346,6 +349,7 @@ router.get('/audit-log', async (req, res) => {
 const SETTING_COLUMNS = {
   dailyLimit: 'daily_limit', auditRatePct: 'audit_rate_pct', probationCount: 'probation_count',
   clusterThreshold: 'cluster_threshold', fastMinutes: 'fast_minutes', smsEnabled: 'sms_enabled', emailEnabled: 'email_enabled', reviewDays: 'review_days',
+  assessmentFee: 'assessment_fee',
 };
 
 const settingsSchema = z.object({
@@ -357,6 +361,7 @@ const settingsSchema = z.object({
   smsEnabled: z.boolean(),
   emailEnabled: z.boolean(),
   reviewDays: z.number().int().min(1).max(14),
+  assessmentFee: z.number().int().min(0).max(100000),
 }).partial().refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update.' });
 
 router.patch('/settings', async (req, res) => {

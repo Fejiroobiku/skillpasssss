@@ -354,6 +354,8 @@ export interface Settings {
   emailEnabled: boolean;
   /** Days the employer has to confirm finished work or raise a dispute before payment is released automatically. */
   reviewDays?: number;
+  /** Naira paid to the assessor for each credential that becomes valid (0 = no fee). */
+  assessmentFee?: number;
 }
 
 export type AuditAction =

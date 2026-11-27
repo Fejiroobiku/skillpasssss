@@ -16,6 +16,7 @@ export async function getSettings(db) {
     smsEnabled: r.sms_enabled,
     emailEnabled: r.email_enabled,
     reviewDays: r.review_days ?? 3,
+    assessmentFee: r.assessment_fee ?? 0,
   };
 }
 

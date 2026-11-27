@@ -7,6 +7,8 @@ A digital skills passport for informal artisans in Nigeria. Assessors verify the
 | **Walkthrough video** | https://www.youtube.com/watch?v=t6LdxuTkw1M |
 | **Code repository** | https://github.com/Fejiroobiku/skillpasssss |
 | **Technical report (PDF)** | [docs/SkillPass_Technical_Report.pdf](docs/SkillPass_Technical_Report.pdf) |
+| **Final capstone report (PDF)** | [docs/SkillPass_Final_Capstone_Report.pdf](docs/SkillPass_Final_Capstone_Report.pdf) |
+| **Diagrams (draw.io)** | [docs/diagrams/](docs/diagrams/): ERD in four parts and class diagram in three parts, editable in draw.io |
 | **Live demo** | https://skillpasssss.vercel.app (demo accounts below; the free API server sleeps when idle, so the first sign-in can take up to a minute) |
 | **Author** | Fejiro Obiku, BSc Software Engineering, African Leadership University. Supervisor: Tunde Isiaq Gbadamosi |
 
@@ -101,7 +103,11 @@ npm run db:seed           # demo accounts and data (demo databases only)
 npm run dev               # API on http://localhost:4000
 ```
 
+Already have a database from before November 2026? Run `npm run db:migrate` to add the assessment fee tables (`migrations/007_assessment_fees.sql`).
+
 Generate the two secrets with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Upgrading an older database instead of creating a new one: `npm run db:migrate`. To start again with fresh demo data (development only): `npm run db:reset`.
+
+Assessment fees: each credential that becomes valid pays the assessor a fee (₦3,000 in the demo data; the administrator changes it under **Settings**). A sponsor pays it while it has budget left (the demo sponsor is a placeholder, not a real organisation); otherwise the artisan pays before confirming. Fees use the same payment provider as escrow.
 
 Payments: by default `PAYMENT_PROVIDER=simulated`: employers pay on a test checkout page and no money moves. To use Paystack in test mode, set `PAYMENT_PROVIDER=paystack` and `PAYSTACK_SECRET_KEY=sk_test_…`, and point the Paystack webhook at `<PUBLIC_URL>/api/payments/paystack/webhook`. Live keys are refused unless `PAYSTACK_ALLOW_LIVE=true`.
 
@@ -147,6 +153,26 @@ npm run build      # frontend into dist/ (deploy to Netlify or Vercel)
 cd backend && npm start
 ```
 
+## Code map
+
+How a request moves through the code: **middleware** (`backend/src/middleware/auth.js` checks the sign-in token and the role) → **route** (one file per feature in `backend/src/routes/`, which checks the input with a Zod schema) → **business rules** (`backend/src/lib/`) → **database** (`backend/src/db.js`, PostgreSQL). The frontend's `src/api/` folder is the only code that calls the API.
+
+| Feature | Route (API) | Business rules | Screens |
+|---|---|---|---|
+| Sign-up (18+, consent), sign-in, withdraw consent | `routes/auth.js`, `routes/verification.js` | `lib/privacy.js`, `lib/phone.js` | `src/pages/auth/` |
+| One-time code and evidence upload (SHA-256, no reuse) | `routes/evidence.js` | `lib/storage.js` (EvidenceStore, signed links) | `src/pages/trainer/IssueCredential.tsx` |
+| Issue, confirm, co-sign, flag, revoke a credential | `routes/credentials.js` | `lib/credentials.js` (statuses), `lib/signing.js` (HMAC-SHA256), `lib/integrity.js` (daily limit, co-signers, audits) | `src/pages/trainer/`, `src/pages/apprentice/ConfirmSkills.tsx` |
+| Assessment fees and sponsors | `routes/assessmentFees.js` | `lib/assessmentFees.js` | `ConfirmSkills.tsx`, `TrainerDashboard.tsx`, `components/SponsorsPanel.tsx` |
+| Public verification and skills passport | `routes/verify.js`, `routes/passport.js` | `lib/signing.js` | `src/pages/public/` |
+| Trust score and risk signals | `routes/admin.js` | `lib/scoring.js` (TrustScoreCalculator, RiskAssessor and RiskRule classes) | `src/pages/admin/` |
+| Tamper-evident audit log | `routes/admin.js` | `lib/audit.js`, `lib/auditChain.js`; triggers in `database/schema.sql` | `src/pages/AuditLog.tsx` |
+| Job posts and matching (`jobSchema` only validates a job post) | `routes/jobs.js` | `lib/matching.js` (JobMatcher) | `src/pages/employer/EmployerJobs.tsx` |
+| Job agreements, escrow, disputes | `routes/agreements.js` | `lib/escrow.js`, `lib/payments.js` (PaymentGateway classes) | `src/pages/employer/`, `src/pages/apprentice/ArtisanWork.tsx` |
+| SMS and email | — | `lib/messaging.js` (MessageChannel classes), `lib/deliveries.js` | — |
+| Settings (payment, SMS and email providers) | — | `config.js` | — |
+
+The database tables are in `backend/database/schema.sql` (36 tables), shown in full in the ERD files in `docs/diagrams/`.
+
 ## Repository structure
 
 ```
@@ -172,9 +198,9 @@ skillpass/
 │   │   └── config.js           Validated environment settings
 │   ├── database/               schema.sql, seed.sql and migrations/
 │   ├── scripts/db.js           Create, migrate, seed and reset the database
-│   └── tests/                  API, module, verification, config and unit tests
+│   └── tests/                  API, module, verification, config, provider-failure, assessment-fee and unit tests
 ├── public/                     Icons, manifest, service worker, demo evidence images
-├── docs/                       Technical report and screenshots
+├── docs/                       Reports, screenshots and draw.io diagrams (docs/diagrams)
 └── README.md
 ```
 
@@ -182,8 +208,10 @@ skillpass/
 
 | Strategy | What | Result |
 |---|---|---|
-| Unit | Classes for signed links, matching, trust score, risk rules, message channels, payment gateways (Paystack requests in kobo, webhook signatures) | 37 tests pass |
-| Integration (API + database) | Every endpoint against a real PostgreSQL database, including integrity rules, privacy, and the full job flow: terms, quotes, agreements, escrow, photos, automatic release, disputes and two-way ratings | 100 tests pass |
+| Unit | Classes for signed links, matching, trust score, risk rules, message channels, payment gateways (Paystack requests in kobo, webhook signatures) | 51 tests pass |
+| Integration (API + database) | Every endpoint against a real PostgreSQL database, including integrity rules, privacy, and the full job flow: terms, quotes, agreements, escrow, photos, automatic release, disputes and two-way ratings | 101 tests pass |
+| Provider failures | Termii, Brevo and Paystack unreachable or refusing; the user sees a plain message and no money or message is lost | 14 tests pass |
+| Assessment fees | Sponsor and artisan payment, holding, release to the assessor, refunds, sponsor budgets, settings | 7 tests pass |
 | End-to-end UI | The real React app against the real API | 24 tests pass |
 | Security | Forged, edited and expired evidence links; tampered credential signatures; tampered audit log; role-based access | Included above |
 | Performance | Page load on desktop, mid-range and low-end Android profiles; API under load | See report |

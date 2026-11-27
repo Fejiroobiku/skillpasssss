@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { recordFeePaid } from '../lib/assessmentFees.js';
 import multer from 'multer';
 import { z } from 'zod';
 import { config } from '../config.js';
@@ -63,7 +64,7 @@ const payoutSchema = z.object({
   accountName: z.string().trim().min(2, 'Enter the name on the account.').max(100),
 });
 
-router.put('/payout-account', authenticate, requireRole('apprentice'), async (req, res) => {
+router.put('/payout-account', authenticate, requireRole('apprentice', 'trainer'), async (req, res) => {
   const input = payoutSchema.parse(req.body);
   await tx(async (db) => {
     await db.query(
@@ -236,7 +237,11 @@ router.post('/payments/paystack/webhook', async (req, res) => {
   }
   const event = req.body;
   const reference = event?.data?.reference;
-  if (event.event === 'charge.success' && reference) {
+  if (event.event === 'charge.success' && reference?.startsWith('sp-fee-')) {
+    // An artisan paying an assessment fee (routes/assessmentFees.js), not a job deposit.
+    const result = await paymentGateway.confirm(reference);
+    if (result.paid) await tx((db) => recordFeePaid(db, reference, result.amount)).catch((e) => console.error('Webhook fee not recorded:', e.message));
+  } else if (event.event === 'charge.success' && reference) {
     const result = await paymentGateway.confirm(reference);
     if (result.paid) await settleDeposit(reference, result.amount).catch((e) => console.error('Webhook deposit not recorded:', e.message));
   } else if (['transfer.success', 'transfer.failed', 'transfer.reversed'].includes(event.event) && reference) {

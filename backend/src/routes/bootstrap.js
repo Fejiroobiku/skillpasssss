@@ -103,7 +103,7 @@ router.get('/', async (req, res) => {
   const employerRatingRows = admin
     ? (await pool.query('SELECT * FROM employer_ratings ORDER BY created_at DESC')).rows
     : (await pool.query('SELECT * FROM employer_ratings WHERE employer_id = $1 OR artisan_id = $1 ORDER BY created_at DESC', [me.id])).rows;
-  const payout = me.role === 'apprentice' ? (await pool.query('SELECT * FROM payout_accounts WHERE user_id = $1', [me.id])).rows[0] : null;
+  const payout = ['apprentice', 'trainer'].includes(me.role) ? (await pool.query('SELECT * FROM payout_accounts WHERE user_id = $1', [me.id])).rows[0] : null;
 
   // feedback
   let fbWhere = 'FALSE';

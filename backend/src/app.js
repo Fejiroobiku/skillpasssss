@@ -8,6 +8,7 @@ import { ensureDirs, evidenceStore } from './lib/storage.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 import adminRoutes from './routes/admin.js';
 import agreementRoutes from './routes/agreements.js';
+import assessmentFeeRoutes from './routes/assessmentFees.js';
 import attemptRoutes from './routes/attempts.js';
 import bootstrapRoutes from './routes/bootstrap.js';
 import feedbackRoutes from './routes/feedback.js';
@@ -67,6 +68,7 @@ export async function createApp() {
   app.use('/api/feedback', feedbackRoutes);
   app.use('/api/skills', skillRoutes);
   app.use('/api/sus', susRoutes);
+  app.use('/api/fees', assessmentFeeRoutes);
   app.use('/api', jobRoutes);
   app.use('/api', agreementRoutes);
   app.use('/api/evidence', evidenceRoutes);

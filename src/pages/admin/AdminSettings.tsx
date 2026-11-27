@@ -7,6 +7,7 @@ import { Panel } from '../../components/Panel';
 import { useSkillPass } from '../../contexts/SkillPassContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { outOfScope } from '../../data/pilot';
+import { SponsorsPanel } from '../../components/SponsorsPanel';
 
 function Toggle({ checked, onChange, label }: {checked: boolean;onChange: (v: boolean) => void;label: string;}) {
   return (
@@ -25,11 +26,12 @@ export function AdminSettings() {
   const actor = user?.name ?? 'Administrator';
   const [probation, setProbation] = useState(settings.probationCount);
   const [reviewDays, setReviewDays] = useState(settings.reviewDays ?? 3);
+  const [fee, setFee] = useState(settings.assessmentFee ?? 0);
   const [gateway, setGateway] = useState<{provider: string;testMode: boolean;} | null>(null);
   useEffect(() => {
     api.get<{provider: string;testMode: boolean;}>('/api/payments/info').then(setGateway).catch(() => setGateway(null));
   }, []);
-  const dirty = limit !== settings.dailyLimit || rate !== settings.auditRatePct || probation !== settings.probationCount || reviewDays !== (settings.reviewDays ?? 3);
+  const dirty = limit !== settings.dailyLimit || rate !== settings.auditRatePct || probation !== settings.probationCount || reviewDays !== (settings.reviewDays ?? 3) || fee !== (settings.assessmentFee ?? 0);
 
   const locked = [
   { name: 'Evidence before credential', text: 'At least one photo or video on every credential.' },
@@ -69,9 +71,14 @@ export function AdminSettings() {
               <p className="text-xs text-ink-muted">After an artisan marks a job done, the employer has this long to confirm or dispute before payment is released automatically. The <Link to="/terms#payments" className="underline">Terms of Service</Link> promise 3 days; if you change this, update the terms too.</p>
               <input id="review-days" type="number" min={1} max={14} value={reviewDays} onChange={(e) => {setReviewDays(Math.min(14, Math.max(1, Number(e.target.value))));setSaved(false);}} className="mt-2 w-28 rounded-xl border border-line px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
             </div>
+            <div>
+              <label htmlFor="fee" className="block text-sm font-semibold text-ink">Assessment fee (₦)</label>
+              <p className="text-xs text-ink-muted">Paid to the assessor for each credential that becomes valid. A sponsor pays it, or the artisan does. 0 switches fees off.</p>
+              <input id="fee" type="number" min={0} max={100000} step={500} value={fee} onChange={(e) => {setFee(Math.min(100000, Math.max(0, Number(e.target.value))));setSaved(false);}} className="mt-2 w-32 rounded-xl border border-line px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+            </div>
             <p className="rounded-xl bg-canvas p-3 text-xs text-ink-muted">Risk-based audits trigger when an assessor signs credentials under {settings.fastMinutes} min apart, passes ≥95% of 5+ assessments, issues {settings.clusterThreshold}+ in one day, gets 2+ poor employer ratings, or has an open artisan report.</p>
             <div className="flex items-center gap-3">
-              <button type="button" disabled={!dirty} onClick={() => {updateSettings({ dailyLimit: limit, auditRatePct: rate, probationCount: probation, reviewDays }, actor);setSaved(true);}} className="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-night hover:bg-brand-700 disabled:opacity-40">Save rules</button>
+              <button type="button" disabled={!dirty} onClick={() => {updateSettings({ dailyLimit: limit, auditRatePct: rate, probationCount: probation, reviewDays, assessmentFee: fee }, actor);setSaved(true);}} className="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-night hover:bg-brand-700 disabled:opacity-40">Save rules</button>
               {saved && <span role="status" className="flex items-center gap-1 text-sm font-medium text-ok-700"><CheckIcon className="h-4 w-4" /> Saved</span>}
             </div>
             <ul className="space-y-3 border-t border-line pt-5">
@@ -86,6 +93,7 @@ export function AdminSettings() {
         </Panel>
 
         <div className="space-y-6">
+          <SponsorsPanel />
           <Panel title="Notification gateways">
             <ul className="divide-y divide-line">
               <li className="flex items-center justify-between gap-4 pb-4">

@@ -1,3 +1,4 @@
+import { refundFee, releaseFee } from './assessmentFees.js';
 import { config } from '../config.js';
 import { logAudit, notify } from './audit.js';
 import { evidenceStore } from './storage.js';
@@ -161,6 +162,7 @@ export async function transition(db, c, patch) {
       { link: role === 'employer' ? '/employer' : '/trainer', channels: ['in_app', 'sms'] });
   }
   if (status === 'valid') {
+    await releaseFee(db, c.id); // the assessor is paid once the credential is valid
     await notify(db, c.apprenticeId, 'Skill verified', `“${n.skill}” is now valid. ID ${c.id}.`,
       { link: `/verify/${c.id}`, channels: ['in_app', 'sms'] });
     await notify(db, c.trainerId, 'Credential valid', `${c.id} for ${n.apprentice} is now valid.`, { link: '/trainer/credentials' });
@@ -171,6 +173,7 @@ export async function transition(db, c, patch) {
 export async function revokeCredential(db, c, reason, actor) {
   await db.query(`UPDATE credentials SET status = 'revoked', revoke_reason = $2 WHERE id = $1`, [c.id, reason]);
   await logAudit(db, { actor, action: 'credential.revoked', target: c.id, detail: reason });
+  await refundFee(db, c.id, reason);
   const n = await describe(db, c);
   await notify(db, c.apprenticeId, 'Credential revoked', `${c.id} (“${n.skill}”) was revoked: ${reason}`,
     { link: `/verify/${c.id}`, channels: ['in_app', 'sms'] });

@@ -8,6 +8,9 @@ import { useSkillPass } from '../../contexts/SkillPassContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatDate } from '../../utils/credentials';
 import { associations } from '../../data/integrity';
+import { useEffect, useState } from 'react';
+import { feesApi, naira, type FeeSummary } from '../../api/fees';
+import { PayoutForm } from '../../components/PayoutForm';
 
 export function TrainerDashboard() {
   const { user } = useAuth();
@@ -20,6 +23,10 @@ export function TrainerDashboard() {
   const requests = credentials.filter((c) => c.status === 'pending_cosign' && c.cosignRequestedFrom === me.id);
   const openFlags = flags.filter((f) => f.status === 'open' && mine.some((c) => c.id === f.credentialId));
   const skillName = (id: string) => skills.find((s) => s.id === id)?.name;
+  const { payoutAccount } = useSkillPass();
+  const [fees, setFees] = useState<FeeSummary | null>(null);
+  const [editPayout, setEditPayout] = useState(false);
+  useEffect(() => {feesApi.mine().then(setFees).catch(() => setFees(null));}, []);
 
   const metrics = [
   { label: 'Audit agreement', value: trust.auditAgreement === null ? '—' : `${Math.round(trust.auditAgreement * 100)}%`, hint: `${trust.auditCount} re-checked` },
@@ -62,6 +69,21 @@ export function TrainerDashboard() {
           <ClockIcon className="h-5 w-5 shrink-0 text-brand-600" />
           <p><span className="font-semibold">Probation: {risk.probationUsed} of {settings.probationCount} credentials valid.</span> Until {settings.probationCount} of your credentials are confirmed and co-signed, every credential you sign needs a second assessor or verified employer to co-sign.</p>
         </div>
+      }
+
+      {me.approved && fees &&
+      <Panel className="mb-6" title="Your assessment fees" description={fees.feeAmount > 0 ? `You are paid ${naira(fees.feeAmount)} for each credential that becomes valid. The artisan pays it, or a sponsor pays it for them.` : 'No assessment fee is set at the moment.'}>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl bg-canvas p-3.5"><dt className="text-xs text-ink-muted">Paid to you</dt><dd className="mt-0.5 font-display text-2xl font-semibold text-ink">{naira(fees.totals.released)}</dd></div>
+            <div className="rounded-2xl bg-canvas p-3.5"><dt className="text-xs text-ink-muted">Held until valid</dt><dd className="mt-0.5 font-display text-2xl font-semibold text-ink">{naira(fees.totals.held)}</dd></div>
+            <div className="rounded-2xl bg-canvas p-3.5"><dt className="text-xs text-ink-muted">Waiting for the artisan to pay</dt><dd className="mt-0.5 font-display text-2xl font-semibold text-ink">{naira(fees.totals.owed)}</dd></div>
+          </dl>
+          <div className="mt-4 border-t border-line pt-4">
+            {payoutAccount && !editPayout ?
+          <p className="text-sm text-ink-muted">Fees go to {payoutAccount.bankName} ····{payoutAccount.accountLast4}. <button type="button" onClick={() => setEditPayout(true)} className="font-semibold text-brand-700 underline">Change</button></p> :
+          <PayoutForm defaultName={me.name} onSaved={() => setEditPayout(false)} missingText="Add the bank account your assessment fees should be paid into." />}
+          </div>
+        </Panel>
       }
 
       <div className="grid gap-6 lg:grid-cols-3">

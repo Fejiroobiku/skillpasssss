@@ -5,6 +5,8 @@ import { HttpError } from '../lib/errors.js';
 import { getSettings, logAudit, notify, notifyAdmins, SYSTEM } from '../lib/audit.js';
 import { credentialId, uid } from '../lib/ids.js';
 import { signCredential } from '../lib/signing.js';
+import { createFee, feeOwed, retryFeePayouts } from '../lib/assessmentFees.js';
+import { naira } from '../lib/escrow.js';
 import { getRubric } from '../lib/rubric.js';
 import { flowStatus, forViewer, loadCredential, loadCredentialFull, loadCredentialsFull, revokeCredential, scopeFor, transition } from '../lib/credentials.js';
 import { addAuditSamples, assertEligibleCosigner, issuedToday, loadRisk, loadTrainerForIssuing } from '../lib/integrity.js';
@@ -117,6 +119,7 @@ router.post('/', requireRole('trainer'), async (req, res) => {
         needsCosign ? input.cosignRequestedFrom : null, overLimit, signature],
     );
     await db.query('UPDATE evidence SET credential_id = $1 WHERE id = ANY($2)', [id, evidenceIds]);
+    await createFee(db, { credentialId: id, apprenticeId: apprentice.id, trainerId: trainer.id, tradeId: skill.trade_id });
 
     await logAudit(db, {
       actor: req.user, action: 'credential.issued', target: id,
@@ -144,9 +147,14 @@ router.post('/:id/confirm', requireRole('apprentice'), requireVerifiedPhone, asy
     if (c.status === 'revoked') throw new HttpError(409, 'This credential was revoked.');
     if (c.status === 'flagged' || c.status === 'under_review') throw new HttpError(409, 'This credential is under review.');
     if (c.apprenticeConfirmedAt) return; // already confirmed: nothing to do
+    if (await feeOwed(db, c.id)) {
+      const amount = (await db.query('SELECT amount FROM assessment_fees WHERE credential_id = $1', [c.id])).rows[0].amount;
+      throw new HttpError(402, `Pay the ${naira(amount)} assessment fee first. It is held safely and only goes to your assessor once this skill is valid.`);
+    }
     await transition(db, c, { apprenticeConfirmedAt: new Date() });
     await logAudit(db, { actor: req.user, action: 'credential.confirmed', target: c.id, detail: 'Artisan confirmed they performed the task' });
   });
+  await retryFeePayouts();
   await respond(res, req.params.id);
 });
 
@@ -163,6 +171,7 @@ router.post('/:id/dispute', requireRole('apprentice'), async (req, res) => {
     await logAudit(db, { actor: req.user, action: 'credential.disputed', target: c.id, detail: 'Artisan says they did not perform this task' });
     await notifyAdmins(db, 'Artisan disputed a credential', `${req.user.name} says they did not do “${await skillNameOf(db, c.skillId)}”.`, '/admin/review');
   });
+  await retryFeePayouts();
   await respond(res, req.params.id);
 });
 
@@ -178,6 +187,7 @@ router.post('/:id/cosign', requireRole('trainer', 'employer'), requireVerifiedPh
     await transition(db, c, { cosignerId: req.user.id });
     await logAudit(db, { actor: req.user, action: 'credential.cosigned', target: c.id, detail: c.cosignReason === 'probation' ? 'Probation co-signature' : 'Advanced skill co-signed' });
   });
+  await retryFeePayouts();
   await respond(res, req.params.id);
 });
 
@@ -195,6 +205,7 @@ router.post('/:id/flag', requireRole('trainer', 'employer', 'admin'), async (req
     await notifyAdmins(db, 'New flag', `${c.id} was flagged by ${req.user.name}.`, '/admin/review');
     await notify(db, c.trainerId, 'Credential flagged', `${req.user.name} flagged ${c.id}: “${reason}”`, { link: `/verify/${c.id}` });
   });
+  await retryFeePayouts();
   await respond(res, req.params.id);
 });
 
@@ -207,6 +218,7 @@ router.post('/:id/revoke', requireRole('trainer', 'admin'), async (req, res) => 
     if (c.status === 'revoked') throw new HttpError(409, 'This credential was already revoked.');
     await revokeCredential(db, c, reason, req.user);
   });
+  await retryFeePayouts();
   await respond(res, req.params.id);
 });
 

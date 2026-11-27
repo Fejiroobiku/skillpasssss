@@ -3,6 +3,7 @@ import { config } from './config.js';
 import { pool } from './db.js';
 import { sealPending } from './lib/auditChain.js';
 import { deliverPending } from './lib/deliveries.js';
+import { retryFeePayouts } from './lib/assessmentFees.js';
 
 const app = await createApp();
 const server = app.listen(config.port, () => {
@@ -17,6 +18,10 @@ setInterval(seal, 30_000).unref();
 // Send queued SMS and email notifications when a real provider is configured (SMS_PROVIDER / EMAIL_PROVIDER).
 const deliver = () => deliverPending(pool).catch((err) => console.error('Could not send notifications:', err.message));
 setInterval(deliver, 30_000).unref();
+
+// Assessment fees waiting to be paid out (for example, until the assessor adds a payout account).
+const fees = () => retryFeePayouts(pool).catch((err) => console.error('Could not send assessment fees:', err.message));
+setInterval(fees, 30_000).unref();
 
 function shutdown(signal) {
   console.log(`${signal} received, shutting down`);

@@ -1,5 +1,14 @@
 # Changelog
 
+## Changes after the defence panel feedback (27 November 2026)
+
+- **Assessment fees for assessors.** Each credential that becomes valid pays the assessor a fee set by the administrator (₦3,000 in the demo data). A sponsor pays it from a budget; when no sponsor has budget left, the artisan pays before confirming. The money is held until the credential is valid and refunded (or returned to the sponsor) if it is revoked. New: `backend/database/migrations/007_assessment_fees.sql`, `backend/src/lib/assessmentFees.js`, `backend/src/routes/assessmentFees.js`, `backend/tests/fees.test.js` (7 tests).
+- **Simpler confirmation for artisans.** A numbered step guide in English and Pidgin on the confirmation page; the fee is explained in one sentence and the confirm button waits until it is settled.
+- **Assessor and administrator screens.** Fee summary and payout account on the assessor dashboard; assessment fee setting and sponsor budgets on the administrator settings page. Assessors can now save a payout account.
+- **Diagrams.** New ERD (all 36 tables, four parts) and class diagrams (three parts) in draw.io, generated from `schema.sql` and the code: `docs/diagrams/`.
+- **README.** Code map showing which route, business-rule file and screen implement each feature.
+- Backend tests: 173 passing (97.4% line coverage).
+
 ## Updates to the current app (17 November 2026)
 
 Made after facilitator feedback on the submitted version (commit 247ebe3). The submitted version is unchanged in the
