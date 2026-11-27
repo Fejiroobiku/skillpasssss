@@ -16,7 +16,7 @@ A digital skills passport for informal artisans in Nigeria. Assessors verify the
 
 About 93% of employment in Nigeria is informal, and most tradespeople learn through workshop apprenticeships. They finish with real skills but no record that an employer outside their area can check, and employers have no quick way to tell real skill from a bought certificate.
 
-On SkillPass, an assessor (an approved, experienced tradesperson) records a skill they watched an artisan perform, backed by a live photo or video. The artisan confirms it, and anyone can verify it in under a minute through a QR code or link, without logging in. A set of integrity checks watches how assessors issue credentials, and verified skills are used to refer artisans to jobs.
+On SkillPass, an assessor (an approved, experienced tradesperson) records a skill they watched an artisan perform, backed by a live photo or video. The artisan confirms it, and anyone can verify it in under a minute through a QR code or link, without logging in. A set of integrity checks watches how assessors issue credentials, and verified skills are used to refer artisans to jobs. Assessors are paid an assessment fee for each credential that becomes valid: a sponsor (a skills programme, NGO, trade association or employer) pays it from a budget, or the artisan pays it if no sponsor has budget left. The fee is held until the credential is valid and refunded if it is revoked.
 
 When an employer hires through SkillPass, the two sides agree the price in the app, with materials and workmanship priced separately. The employer pays into escrow before work starts. The materials money goes to the artisan straight away, and the workmanship money is held until the employer confirms the job, or released automatically after 3 days. A dispute freezes the money until an administrator decides how to share it. Employer and artisan rate each other afterwards. Everyone accepts a plain-language [Terms of Service](src/data/terms.ts) (English and Pidgin) that sets out these rules.
 
@@ -28,10 +28,10 @@ The pilot covers three trades (electrical installation, auto mechanics and tailo
 
 | Role | Main features |
 |---|---|
-| **Assessor** | Assess a skill against its rubric; record live video evidence showing a one-time code; issue a signed credential; see their trust score; propose new skills |
-| **Artisan** | Confirm or reject each credential; share a passport link and QR code (switch it off or make a new link at any time); send a quote for referred jobs; accept job terms; take before/after photos; get paid; raise a dispute; rate employers; report an assessor privately |
+| **Assessor** | Assess a skill against its rubric; record live video evidence showing a one-time code; issue a signed credential; earn an assessment fee for each valid credential and add a payout account; see their trust score; propose new skills |
+| **Artisan** | Confirm or reject each credential (paying the assessment fee first if no sponsor covers it); share a passport link and QR code (switch it off or make a new link at any time); send a quote for referred jobs; accept job terms; take before/after photos; get paid; raise a dispute; rate employers; report an assessor privately |
 | **Employer** | Verify a credential; post a job (who buys materials, materials and workmanship budgets); compare quotes; offer a job with clear terms; pay into escrow; confirm the work to release payment, or raise a dispute; rate the artisan |
-| **Administrator** | Approve assessors and employers; review flags, held credentials, random audits, confidential reports and job disputes (split held money from 0 to 100%); revoke; manage skills; set the review period; read pilot metrics; check the tamper-evident audit log |
+| **Administrator** | Approve assessors and employers; review flags, held credentials, random audits, confidential reports and job disputes (split held money from 0 to 100%); revoke; manage skills; set the review period and the assessment fee; add sponsors and top up their budgets; read pilot metrics; check the tamper-evident audit log |
 | **Public** | Verify any credential by ID, link or QR code, with no account |
 
 ### Integrity safeguards
@@ -71,7 +71,7 @@ Main frameworks and libraries:
 | Backend | Express 5, node-postgres 8, Zod 3 (validation), jsonwebtoken, bcryptjs, Helmet, express-rate-limit, Multer |
 | Database | PostgreSQL (schema in `backend/database/schema.sql`) |
 | Testing | Node's built-in test runner (backend), Vitest 2 + Testing Library (frontend), Playwright (browser checks) |
-| Messaging | Console mode for demos; Termii (SMS) and Resend (email) ready to switch on |
+| Messaging | Console mode for demos; Termii (SMS), and Resend or Brevo (email), ready to switch on |
 | Payments | Simulated escrow for demos (no money moves); Paystack (Checkout, Transfers, Refunds) in test mode with `PAYMENT_PROVIDER=paystack` |
 
 ## Installation
